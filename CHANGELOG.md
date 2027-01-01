@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Tau2 Pass@k now uses the first k indexed repetitions even if parallel workers finish out of order. (PR: #72)
+- Tau2 Pass@k now follows `repeat_idx` when a task has unique, consecutive integer indices starting at zero. Otherwise, it keeps input order. (PR: #72)
 
 ### Removed
 
