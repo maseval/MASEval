@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Tau2 Pass@k now uses the first k indexed repetitions even if parallel workers finish out of order. (PR: #PR_NUMBER_PLACEHOLDER)
+- Tau2 Pass@k now uses the first k indexed repetitions even if parallel workers finish out of order. (PR: #72)
 
 ### Removed
 
