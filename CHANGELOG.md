@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Tau2 Pass@k now follows `repeat_idx` when a task has unique, consecutive integer indices starting at zero. Otherwise, it keeps input order. (PR: #72)
+
 ### Removed
 
 ## [0.5.1] - 2026-07-05

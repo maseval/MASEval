@@ -618,19 +618,30 @@ def compute_pass_at_k(
     Pass@k: Probability that at least 1 of k attempts succeeds.
     H9: ALL simulations count (terminated ones are failures).
 
+    For each task, use the first k repetitions in `repeat_idx` order when
+    the n reports contain each integer from 0 to n - 1 exactly once.
+    Otherwise, keep the input order. Indices alone cannot establish
+    whether a run is complete. Tasks with fewer than k reports are
+    excluded from the score for that k.
+
     Args:
-        results: List of result dicts from benchmark.run()
+        results: Reports from a single `benchmark.run()` call.
         k_values: k values to compute (default: 1, 2, 3, 4 per tau2 paper)
 
     Returns:
         Dict with pass@1, pass@2, etc. scores
     """
-    task_results: Dict[str, List[bool]] = {}
+    reports_by_task: Dict[str, List[Dict[str, Any]]] = {}
     for res in results:
-        task_id = res.get("task_id", "")
-        evals = res.get("eval") or []
-        passed = any(entry.get("passed", False) for entry in evals)
-        task_results.setdefault(task_id, []).append(passed)
+        reports_by_task.setdefault(res.get("task_id", ""), []).append(res)
+
+    task_results: Dict[str, List[bool]] = {}
+    for task_id, reports in reports_by_task.items():
+        indices = [report.get("repeat_idx") for report in reports]
+        # Booleans and floats can compare equal to integer repetition indices.
+        if all(type(idx) is int for idx in indices) and set(indices) == set(range(len(reports))):
+            reports.sort(key=lambda report: report["repeat_idx"])
+        task_results[task_id] = [any(entry.get("passed", False) for entry in report.get("eval") or []) for report in reports]
 
     pass_at_k: Dict[str, float] = {}
     for k in k_values:
