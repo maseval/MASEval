@@ -1,6 +1,8 @@
 """Unit tests for Tau2Evaluator."""
 
 import json
+from copy import deepcopy
+from itertools import permutations
 
 import pytest
 from unittest.mock import MagicMock, patch
@@ -361,6 +363,47 @@ class TestComputeBenchmarkMetrics:
 @pytest.mark.benchmark
 class TestComputePassAtK:
     """Tests for compute_pass_at_k function."""
+
+    @pytest.mark.parametrize("success_idx", [0, 1, 2])
+    def test_first_k_uses_repetition_order(self, success_idx):
+        from maseval.benchmark.tau2.evaluator import compute_pass_at_k
+
+        attempts = [{"task_id": "t", "repeat_idx": i, "eval": [{"passed": i == success_idx}]} for i in range(3)]
+        expected = {f"pass@{k}": float(success_idx < k) for k in (1, 2, 3)}
+        for order in permutations(attempts):
+            reports = deepcopy(list(order))
+            assert compute_pass_at_k(reports, [1, 2, 3]) == expected
+            assert reports == list(order)
+
+    def test_interleaved_tasks_keep_failed_repeats_and_per_k_denominators(self):
+        from maseval.benchmark.tau2.evaluator import compute_pass_at_k
+
+        reports = [
+            {"task_id": "a", "repeat_idx": 2, "eval": [{"passed": True}]},
+            {"task_id": "b", "repeat_idx": 1, "eval": [{"passed": True}]},
+            {"task_id": "a", "repeat_idx": 0, "status": "agent_error", "eval": None},
+            {"task_id": "b", "repeat_idx": 0, "eval": []},
+            {"task_id": "a", "repeat_idx": 1, "eval": [{"passed": False}]},
+        ]
+        assert compute_pass_at_k(reports, [1, 2, 3, 4]) == {"pass@1": 0.0, "pass@2": 0.5, "pass@3": 1.0, "pass@4": 0.0}
+
+    @pytest.mark.parametrize("indices", [(1, None), (1, 1), (1, False), (1, 0.0), (1, "0"), (1, []), (1, -1), (2, 0), (1, 0, 0)])
+    def test_ambiguous_indices_keep_input_order(self, indices):
+        from maseval.benchmark.tau2.evaluator import compute_pass_at_k
+
+        reports = [{"task_id": "t", "repeat_idx": idx, "eval": [{"passed": i == 0}]} for i, idx in enumerate(indices)]
+        assert compute_pass_at_k(reports, [1]) == {"pass@1": 1.0}
+
+    def test_missing_index_only_affects_its_own_task(self):
+        from maseval.benchmark.tau2.evaluator import compute_pass_at_k
+
+        reports = [
+            {"task_id": "indexed", "repeat_idx": 1, "eval": [{"passed": True}]},
+            {"task_id": "legacy", "repeat_idx": 1, "eval": [{"passed": True}]},
+            {"task_id": "indexed", "repeat_idx": 0, "eval": None},
+            {"task_id": "legacy", "eval": [{"passed": False}]},
+        ]
+        assert compute_pass_at_k(reports, [1, 2]) == {"pass@1": 0.5, "pass@2": 1.0}
 
     def test_all_pass(self):
         """All attempts pass gives 1.0 for all k."""
